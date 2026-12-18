@@ -34,12 +34,18 @@ svg{display:block}
 .hero .txt{padding:2px 20px 20px}
 .hero .big{font-size:2.5rem;font-weight:800;line-height:1.05}
 .hero p{margin-top:6px;color:#E7DAFF}
-.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
-.stats b{display:block;font-size:1.5rem;font-weight:800;line-height:1.1}
-.stats b small{font-size:1rem;font-weight:400;color:#E7DAFF}
-.stats span{font-size:.88rem;color:#E7DAFF}
 .bar{height:8px;border-radius:4px;background:#56379A;margin-top:8px;overflow:hidden}
 .bar i{display:block;height:100%;background:var(--sun);border-radius:4px}
+.goals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:8px}
+.goals>div{background:#472588;border-radius:18px;padding:12px}
+.goals h4{margin:0 0 4px;font-size:1rem;font-weight:800}
+.goals .g{margin-top:8px;font-size:.88rem;color:#E7DAFF}
+.goals .g div:first-child{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px}
+.goals .g b{color:#fff;white-space:nowrap}
+.goals .bar{height:6px;margin-top:4px;background:#6A48B0}
+.hero .gt{margin-top:18px;font-weight:600;color:#fff}
+.hero .total{margin-top:16px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.hero .total b{color:#fff}
 .nav{display:flex;align-items:center;gap:8px;margin:22px 0 12px}
 .nav>div{flex:1;text-align:center}
 .arrow{flex:none;width:46px;height:46px;border:0;border-radius:50%;background:var(--card);box-shadow:var(--shadow);display:grid;place-items:center}
@@ -125,7 +131,7 @@ svg{display:block}
 const START=new Date(2026,11,21),END=new Date(2027,2,3);
 const NET={ig:"Instagram",yt:"YouTube",tt:"TikTok"};
 const VIDEOS=[
- {id:"efra12",h:12,acc:"efra",who:"Efra Wilches",name:"Lentes Ray-Ban",ready:"Grabado",nets:["ig","yt"],ig:"reel",ico:"lentes"},
+ {id:"efra12",h:12,acc:"efra",who:"Efra Wilches",name:"Lentes Ray-Ban",ready:"Grabado",nets:["ig","yt","tt"],ig:"reel",ico:"lentes"},
  {id:"yovoy12",h:12,acc:"yovoy",who:"YoVoy app",name:"Video de IA",ready:"Creado",nets:["ig","yt","tt"],ig:"reel de prueba",ico:"ia"},
  {id:"efra18",h:18,acc:"efra",who:"Efra Wilches",name:"Grabado con el celular",ready:"Grabado",nets:["ig","yt"],ig:"reel",ico:"celu"},
  {id:"yovoy18",h:18,acc:"yovoy",who:"YoVoy app",name:"Video de IA",ready:"Creado",nets:["ig","yt","tt"],ig:"reel de prueba",ico:"ia"}];
@@ -164,21 +170,26 @@ const bar=(a,b)=>`<div class="bar"><i style="width:${b?100*a/b:0}%"></i></div>`;
 const attrs=(k,v,f)=>`data-k="${k}" data-v="${v.id}" data-f="${f}" aria-pressed="${isOn(k,v,f)}"`;
 function goDay(d){day=clamp(d);month=first(day)}
 
+// Metas por cuenta y red para los días indicados.
+function goals(ks){return `<div class="goals">${[["efra","Efra"],["yovoy","YoVoy"]].map(([a,n])=>`<div><h4>${n}</h4>${Object.keys(NET).map(f=>{const vs=VIDEOS.filter(v=>v.acc===a&&v.nets.includes(f)),t=vs.length*ks.length,u=vs.reduce((c,v)=>c+ks.filter(k=>isOn(k,v,f)).length,0);return `<div class="g"><div><span>${NET[f]}</span><b>${u} de ${t}</b></div>${bar(u,t)}</div>`}).join("")}</div>`).join("")}</div>`}
+const pubs=ks=>ks.reduce((s,k)=>s+VIDEOS.reduce((n,v)=>n+ups(k,v),0),0),PDAY=VIDEOS.reduce((n,v)=>n+v.nets.length,0);
+const weekKeys=m=>[...Array(7)].map((_,i)=>add(m,i)).filter(inside).map(key);
+
 function streak(){let d=now0(),n=0;if(d>END)d=END;else if(done(key(d))<PER)d=add(d,-1);while(inside(d)&&done(key(d))===PER){n++;d=add(d,-1)}return n}
 // El sol recorre el cielo desde el inicio del desafío hasta la meta.
 function hero(){
-  const t0=now0(),n=dist(START,t0)+1,up=ALL.reduce((s,k)=>s+done(k),0),st=streak();
+  const t0=now0(),n=dist(START,t0)+1,up=pubs(ALL),st=streak();
   const t=Math.min(1,Math.max(0,(n-1)/(DAYS-1))),x=(1-t)**2*44+2*t*(1-t)*180+t*t*316,y=(1-t)**2*122+2*t*(1-t)*-30+t*t*122;
   let big,sub;
   if(n<1){const l=1-n;big=l===1?"Arranca mañana":`Faltan ${l} días`;sub=`El desafío arranca el ${fmt(START,{weekday:"long",day:"numeric",month:"long"})}.`}
   else if(n>DAYS){big="¡Llegaste a la meta!";sub="Terminó el desafío de 73 días."}
-  else{big=`Día ${n} de ${DAYS}`;sub=n===DAYS?"¡Hoy es la meta!":`Faltan ${pl(DAYS-n,"día")} para el 3 de marzo.`}
+  else{big=`Día ${n} de ${DAYS}`;sub=n===DAYS?"¡Hoy es la meta!":`Faltan ${pl(DAYS-n,"día")} para el 3 de marzo de 2027.`}
   return `<div class="hero"><svg viewBox="0 0 360 158" aria-hidden="true"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7B45E8"/><stop offset=".5" stop-color="#F0679A"/><stop offset="1" stop-color="#FFB35C"/></linearGradient></defs>
   <rect width="360" height="158" fill="url(#sky)"/><path d="M44 122Q180-30 316 122" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="2" stroke-dasharray="1 8" stroke-linecap="round"/>
   <path d="M316 122v-26" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M316 95l20 7-20 7z" fill="#fff"/>
   <circle cx="${x}" cy="${y}" r="34" fill="#FFE58A" opacity=".35"/><circle cx="${x}" cy="${y}" r="22" fill="#FFD23A"/>
   <path d="M0 122Q70 92 150 118T360 112V158H0z" fill="#8A3DB5"/><path d="M0 138Q90 112 190 134T360 130V159H0z" fill="#34166F"/></svg>
-  <div class="txt"><div class="big">${big}</div><p>${sub}</p><div class="stats"><div><b>${up} <small>de ${DAYS*PER}</small></b><span>videos subidos</span></div><div><b>${pl(st,"día")}</b><span>de racha</span></div></div>${bar(up,DAYS*PER)}</div></div>`}
+  <div class="txt"><div class="big">${big}</div><p>${sub}</p><p class="gt">${n<1?"Primera semana":n>DAYS?"Última semana":"Esta semana"}</p>${goals(weekKeys(monday(clamp(t0))))}<p class="total"><span><b>${up} de ${DAYS*PDAY}</b> publicaciones</span><span>Racha: <b>${pl(st,"día")}</b></span></p>${bar(up,DAYS*PDAY)}</div></div>`}
 
 // Anillo: izquierda Efra, derecha YoVoy; arriba 12:00, abajo 18:00.
 const ARC={efra12:"M18.200 3.200A18 18 0 0 0 3.200 18.200",yovoy12:"M23.800 3.200A18 18 0 0 1 38.800 18.200",efra18:"M3.200 23.800A18 18 0 0 0 18.200 38.800",yovoy18:"M38.800 23.800A18 18 0 0 1 23.800 38.800"};
@@ -220,14 +231,15 @@ function renderDay(){
 
 function renderWeek(){
   const ds=[...Array(7)].map((_,i)=>add(week,i)),ks=ds.map(key),tk=key(now0()),ins=ds.map(inside),ok=ks.filter((_,i)=>ins[i]),tot=ok.length*PER;
-  const ready=VIDEOS.reduce((n,v)=>n+ok.filter(k=>isOn(k,v,"ok")).length,0),up=ok.reduce((n,k)=>n+done(k),0),o={day:"numeric",month:"short"},w=dist(START,week)/7+1;
+  const ready=VIDEOS.reduce((n,v)=>n+ok.filter(k=>isOn(k,v,"ok")).length,0),o={day:"numeric",month:"short"},w=dist(START,week)/7+1;
   let h=`<div class="nav" style="margin-top:4px"><button class="arrow" data-week="-1" aria-label="Semana anterior" ${week<=monday(START)?"disabled":""}>${svg(I.izq)}</button><div><h1>Semana ${w}</h1><span class="muted">${fmt(ds[0],o)} al ${fmt(ds[6],o)}</span></div><button class="arrow" data-week="1" aria-label="Semana siguiente" ${week>=monday(END)?"disabled":""}>${svg(I.der)}</button></div>
-  <div class="hero"><div class="txt" style="padding:18px 20px"><div class="stats" style="margin:0"><div><b>${ready} <small>de ${tot}</small></b><span>videos listos</span>${bar(ready,tot)}</div><div><b>${up} <small>de ${tot}</small></b><span>videos subidos</span>${bar(up,tot)}</div></div></div></div>
+  <div class="hero"><div class="txt" style="padding:18px 20px"><p style="margin:0" class="total"><span><b>${pubs(ok)} de ${ok.length*PDAY}</b> publicaciones</span><span><b>${ready} de ${tot}</b> videos listos</span></p>${goals(ok)}</div></div>
   <p class="muted" style="margin:14px 4px">Tocá un cuadro para marcarlo, o el día para abrirlo.</p>`;
   for(const v of VIDEOS){
     h+=`<article class="card ${v.acc}"><div class="top"><span class="ico">${svg(I[v.ico],26)}</span><div><span class="acc">${v.who}, ${v.h}:00</span><h3>${v.name}</h3></div></div><div class="grid"><span></span>${ds.map((d,i)=>`<button class="d ${ks[i]===tk?"today":""}" data-open="${i}" ${ins[i]?"":"disabled"} aria-label="Abrir ${fmt(d,{weekday:"long",day:"numeric"})}">${"LMXJVSD"[i]}<br>${d.getDate()}</button>`).join("")}`;
     for(const f of ["ok",...v.nets]){const lab=f==="ok"?v.ready:NET[f];h+=`<span>${lab}</span>`+ks.map((k,i)=>`<button class="cell" ${attrs(k,v,f)} ${ins[i]?"":"disabled"} aria-label="${lab}, ${fmt(ds[i],{weekday:"long",day:"numeric"})}">${isOn(k,v,f)?svg(I.ok,20):""}</button>`).join("")}
     h+=`</div></article>`}
+  h+=`<div class="hero" style="margin-top:20px"><div class="txt" style="padding:18px 20px"><h3>Total hasta el 3 de marzo de 2027</h3><p><b>${pubs(ALL)} de ${DAYS*PDAY}</b> publicaciones</p>${goals(ALL)}</div></div>`;
   $("#semana").innerHTML=h}
 
 function render(){
