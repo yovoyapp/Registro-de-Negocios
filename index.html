@@ -61,6 +61,22 @@ h3{font-size:1.1rem;font-weight:800}
 .grid .d.today{background:var(--ink);color:var(--bg);font-weight:800}
 .cell{height:40px;padding:0;border:2px solid var(--line);border-radius:9px;background:transparent;font-weight:800}
 .cell[aria-pressed=true]{background:var(--c);border-color:var(--c);color:var(--on)}
+.month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.month .wd{background:var(--card);text-align:center;font-size:.8rem;font-weight:600;color:var(--muted);padding:6px 0}
+.md{border:0;border-radius:0;background:var(--card);min-height:66px;padding:4px 5px 6px;display:flex;flex-direction:column;align-items:center;gap:3px}
+.md b{font-size:.9rem;font-weight:600;min-width:26px;line-height:26px;border-radius:13px;margin-bottom:1px}
+.md.out{background:var(--bg)}.md.out b{color:var(--muted);font-weight:400}
+.md.today b{background:var(--ink);color:var(--bg);font-weight:800}
+.md.done b{background:var(--sun);color:#1D1830;font-weight:800}
+.md[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--ink)}
+.md:focus-visible{outline-offset:-4px}
+.pill{display:block;width:100%;height:6px;border-radius:3px;border:1px solid var(--c)}
+.pill.mid{background:linear-gradient(90deg,var(--c) 50%,transparent 50%)}
+.pill.full{background:var(--c)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;margin:10px 0 24px;font-size:.8rem;color:var(--muted)}
+.legend span{display:flex;align-items:center;gap:6px}.legend .pill{width:20px}
+.dayhead{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.dayhead+.bar{background:var(--line)}
 .sec{display:grid;gap:10px;margin-top:22px}
 .act{display:block;width:100%;min-height:50px;padding:13px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-weight:600;text-align:center;color:var(--ink);text-decoration:none}
 table{width:100%;border-collapse:collapse;font-size:.92rem;margin-top:8px}
@@ -86,7 +102,7 @@ td,th{text-align:left;padding:8px 6px 8px 0;border-bottom:1px solid var(--line);
   <div class="sec"><h3>Registro anterior</h3><p class="muted">El mapa y los usuarios por provincia siguen ahí, con tus datos.</p><a class="act" href="anterior.html">Abrir registro anterior</a></div>
 </section>
 </main>
-<nav class="tabs" aria-label="Secciones"><button data-tab="hoy">Día</button><button data-tab="semana">Semana</button><button data-tab="ajustes">Ajustes</button></nav>
+<nav class="tabs" aria-label="Secciones"><button data-tab="hoy">Calendario</button><button data-tab="semana">Semana</button><button data-tab="ajustes">Ajustes</button></nav>
 <div id="toast" role="status"></div>
 <script>
 // Plan diario: para cambiar horarios, cuentas o redes, editá esta lista.
@@ -103,7 +119,7 @@ const add=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
 const monday=d=>add(d,-((d.getDay()+6)%7));
 const fmt=(d,o)=>d.toLocaleDateString("es-AR",o),cap=s=>s[0].toUpperCase()+s.slice(1);
 let data={};try{data=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
-let day=add(new Date(),0),week=monday(day),tab="hoy",seen=key(day);
+let day=add(new Date(),0),month=new Date(day.getFullYear(),day.getMonth(),1),week=monday(day),tab="hoy",seen=key(day);
 let timer;function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("show");clearTimeout(timer);timer=setTimeout(()=>e.classList.remove("show"),2400)}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){toast("No se pudo guardar en este navegador")}}
 const get=(k,id)=>(data[k]&&data[k][id])||{};
@@ -119,6 +135,7 @@ const dayUps=k=>VIDEOS.reduce((n,v)=>n+ups(k,v),0);
 const bar=(a,b)=>`<div class="bar"><i style="width:${100*a/b}%"></i></div>`;
 const attrs=(k,v,f)=>`data-k="${k}" data-v="${v.id}" data-f="${f}" aria-pressed="${isOn(k,v,f)}"`;
 
+function goDay(d){day=d;month=new Date(d.getFullYear(),d.getMonth(),1)}
 function nextText(){
   const now=new Date(),k=key(now);
   for(const h of HOURS){
@@ -132,13 +149,18 @@ function nextText(){
 
 function renderDay(){
   const k=key(day),now=new Date(),tk=key(now),n=dayUps(k),diff=Math.round((day-add(now,0))/864e5);
-  const rel=diff===0?"Hoy":diff===1?"Mañana":diff===-1?"Ayer":"";
-  let h=`<div class="nav"><button class="arrow" data-day="-1" aria-label="Día anterior">‹</button><div><h1>${cap(fmt(day,{weekday:"long",day:"numeric",month:"long"}))}</h1>${rel?`<span class="muted">${rel}</span>`:`<button class="link" data-day="0">Volver a hoy</button>`}</div><button class="arrow" data-day="1" aria-label="Día siguiente">›</button></div>
-  <div class="sum"><b>${n}</b><span class="of">de ${PERDAY} subidas</span>${bar(n,PERDAY)}${diff===0?`<p>${nextText()}</p>`:""}</div>`;
+  const first=monday(month),mi=month.getMonth(),last=new Date(month.getFullYear(),mi+1,0),cells=Math.ceil((Math.round((last-first)/864e5)+1)/7)*7;
+  const state=(x,v)=>ups(x,v)===v.nets.length?"full":isOn(x,v,"ok")?"mid":"";
+  let h=`<div class="nav"><button class="arrow" data-month="-1" aria-label="Mes anterior">‹</button><div><h1>${cap(fmt(month,{month:"long"}))} ${month.getFullYear()}</h1>${mi===now.getMonth()&&month.getFullYear()===now.getFullYear()&&diff===0?"":`<button class="link" data-month="0">Ir a hoy</button>`}</div><button class="arrow" data-month="1" aria-label="Mes siguiente">›</button></div>
+  <div class="month">${[..."LMXJVSD"].map(x=>`<span class="wd">${x}</span>`).join("")}`;
+  for(let i=0;i<cells;i++){const d=add(first,i),x=key(d),u=dayUps(x);
+    h+=`<button class="md${d.getMonth()!==mi?" out":""}${x===tk?" today":""}${u===PERDAY?" done":""}" data-pick="${x}" aria-pressed="${x===k}" aria-label="${fmt(d,{weekday:"long",day:"numeric",month:"long"})}, ${u} de ${PERDAY} subidas"><b>${d.getDate()}</b>${VIDEOS.map(v=>`<i class="pill ${v.acc} ${state(x,v)}"></i>`).join("")}</button>`}
+  h+=`</div><div class="legend"><span><i class="pill efra full"></i>Efra</span><span><i class="pill yovoy full"></i>YoVoy</span><span><i class="pill efra"></i>pendiente</span><span><i class="pill efra mid"></i>listo, falta subir</span><span><i class="pill efra full"></i>subido</span></div>
+  <div class="dayhead"><h2>${cap(fmt(day,{weekday:"long",day:"numeric"}))}</h2><span class="muted">${n} de ${PERDAY} subidas</span></div>${bar(n,PERDAY)}${diff===0?`<p class="muted" style="margin-top:8px">${nextText()}</p>`:""}`;
   for(const hr of HOURS){
     const vs=VIDEOS.filter(v=>v.h===hr),left=vs.reduce((s,v)=>s+v.nets.length-ups(k,v),0);
     const late=left&&(k<tk||k===tk&&now.getHours()>=hr);
-    h+=`<div class="slot"><h2>${hr}:00</h2><span class="${late?"late":"muted"}">${left?(left===1?"falta ":"faltan ")+left+(late?" · atrasado":""):"todo subido"}</span></div>`;
+    h+=`<div class="slot"><h3>${hr}:00</h3><span class="${late?"late":"muted"}">${left?(left===1?"falta ":"faltan ")+left+(late?" · atrasado":""):"todo subido"}</span></div>`;
     for(const v of vs)h+=`<article class="card ${v.acc}"><span class="acc">${v.who}</span><h3>${v.name}</h3>
       <input class="idea" data-k="${k}" data-v="${v.id}" maxlength="140" aria-label="Idea para ${v.name}, ${v.who}, ${hr}:00" placeholder="Idea o título del video">
       <div class="btns"><button class="chk ready" ${attrs(k,v,"ok")}>${isOn(k,v,"ok")?"✓ ":""}${v.ready}</button>${v.nets.map(f=>`<button class="chk" ${attrs(k,v,f)}>${isOn(k,v,f)?"✓ ":""}${NET[f]}${f==="ig"?`<small>${v.ig}</small>`:""}</button>`).join("")}</div></article>`}
@@ -171,12 +193,13 @@ document.addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;const d=b.dataset;
   if(d.tab){tab=d.tab;render();scrollTo(0,0)}
   else if(d.f)toggle(d.k,VIDEOS.find(v=>v.id===d.v),d.f);
-  else if(d.day){day=d.day==="0"?add(new Date(),0):add(day,+d.day);render()}
+  else if(d.pick){goDay(new Date(d.pick+"T00:00"));render();$(`[data-pick="${d.pick}"]`).focus({preventScroll:true})}
+  else if(d.month){if(d.month==="0")goDay(add(new Date(),0));else month=new Date(month.getFullYear(),month.getMonth()+ +d.month,1);render()}
   else if(d.week){week=d.week==="0"?monday(new Date()):add(week,7*d.week);render()}
-  else if(d.open){day=add(week,+d.open);tab="hoy";render();scrollTo(0,0)}});
+  else if(d.open){goDay(add(week,+d.open));tab="hoy";render();$(".dayhead").scrollIntoView()}});
 document.addEventListener("input",e=>{const i=e.target;if(i.classList.contains("idea"))put(i.dataset.k,i.dataset.v,"t",i.value)});
 // Al volver a la app o cambiar de día, se actualiza sin cortar lo que estás escribiendo.
-function tick(){const n=new Date(),k=key(n);if(k!==seen){if(key(day)===seen)day=add(n,0);if(key(week)===key(monday(add(n,-1))))week=monday(n);seen=k}
+function tick(){const n=new Date(),k=key(n);if(k!==seen){if(key(day)===seen)goDay(add(n,0));if(key(week)===key(monday(add(n,-1))))week=monday(n);seen=k}
   if(!document.hidden&&!(document.activeElement||{}).matches?.(".idea"))render()}
 setInterval(tick,30000);document.addEventListener("visibilitychange",tick);
 addEventListener("storage",e=>{if(e.key===KEY){try{data=JSON.parse(e.newValue)||{}}catch(x){}tick()}});
